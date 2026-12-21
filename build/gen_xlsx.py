@@ -10,6 +10,7 @@ except ImportError:
     from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
     from openpyxl.utils import get_column_letter
 from dribl_parse import read
+from season import YEAR
 from pitch_capacity import category,CATLABEL,conflicts
 HERE=os.path.dirname(os.path.abspath(__file__)); OUTDIR=os.path.dirname(HERE)
 OUT=os.path.join(OUTDIR,"Manningham_fixtures_and_overlaps.xlsx")
@@ -153,7 +154,7 @@ for i,w in enumerate([18,13,17,9,9,30,30,26,84],1): ws2.column_dimensions[get_co
 ws3=wb.create_sheet("Summary",0)
 ws3.append(["Manningham United Blues - Home Fixtures & Overlap Check"])
 ws3.append(["Grounds: Pettys Reserve, Powerful Owl Park, Timber Ridge Reserve"])
-ws3.append([f"Source: fv.dribl.com, 2026 season, generated {dt.date.today().strftime('%d %b %Y')}"])
+ws3.append([f"Source: fv.dribl.com, {YEAR} season, generated {dt.date.today().strftime('%d %b %Y')}"])
 ws3.append([]); ws3.append(["Ground","Games","Date range"])
 for gr in ["Pettys Reserve","Powerful Owl Park","Timber Ridge Reserve"]:
     gg=[g for g in games if g["ground"]==gr]

@@ -1,6 +1,7 @@
 import re, json, datetime as dt, os
 from itertools import combinations
 from dribl_parse import read
+from season import YEAR
 from pitch_capacity import category,CATLABEL,conflicts
 HERE=os.path.dirname(os.path.abspath(__file__)); OUTDIR=os.path.dirname(HERE)
 OUT=os.path.join(OUTDIR,"Manningham_fixtures.html")
@@ -117,7 +118,7 @@ table.games tr:nth-child(even) td{background:var(--band)}
 .foot{color:var(--mut);font-size:11px;margin-top:22px}
 </style></head><body>
 <header><img class="hlogo" src="logos/manningham-united-blues-fc.png" alt="Manningham United Blues FC"><div class="hmeta"><h1>Manningham United Blues &ndash; Fixtures &amp; Overlap Check</h1>
-<p>Pettys Reserve &middot; Powerful Owl Park &middot; Timber Ridge Reserve &nbsp;|&nbsp; Source: fv.dribl.com (2026 season)</p><div style="margin-top:9px;font-size:12px"><a href="Manningham_setup_packup_plan.html" style="color:rgba(255,255,255,.55);text-decoration:underline;margin-right:14px">Setup &amp; pack-up</a><a href="Manningham_schedule_clashes.html" style="color:rgba(255,255,255,.55);text-decoration:underline">Clash check</a></div></div></header>
+<p>Pettys Reserve &middot; Powerful Owl Park &middot; Timber Ridge Reserve &nbsp;|&nbsp; Source: fv.dribl.com (__YEAR__ season)</p><div style="margin-top:9px;font-size:12px"><a href="Manningham_setup_packup_plan.html" style="color:rgba(255,255,255,.55);text-decoration:underline;margin-right:14px">Setup &amp; pack-up</a><a href="Manningham_schedule_clashes.html" style="color:rgba(255,255,255,.55);text-decoration:underline">Clash check</a></div></div></header>
 <div class="wrap">
 <div class="cards" id="cards"></div>
 <h2>Overlap &amp; clash check</h2>
@@ -168,5 +169,5 @@ function render(){
 }
 render();
 </script></body></html>'''
-open(OUT,"w",encoding="utf-8").write(TEMPLATE.replace("__DATA__",DATA).replace("__SUM__",SUM))
+open(OUT,"w",encoding="utf-8").write(TEMPLATE.replace("__DATA__",DATA).replace("__SUM__",SUM).replace("__YEAR__",str(YEAR)))
 print("fixtures:",len(games),"games ->",OUT)
