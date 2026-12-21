@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: "11 22 * * *"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Capture and rebuild only; do not commit or push"
+        type: boolean
+        default: false
 
 # Never let two refreshes race each other.
 concurrency:
@@ -32,9 +37,13 @@ jobs:
           python-version: "3.11"
 
       - name: Install deps
-        run: pip install --quiet openpyxl
+        run: |
+          pip install --quiet openpyxl playwright
+          # Dribl's Cloudflare blocks bare HTTP clients, so capture runs in a real browser.
+          # Prefer the runner's Google Chrome; install Chromium only as a fallback.
+          if ! command -v google-chrome >/dev/null; then python -m playwright install --with-deps chromium; fi
 
-      - name: Capture Dribl fixtures (all four grounds)
+      - name: Capture Dribl fixtures (all four grounds, via headless browser)
         run: python build/capture_dribl.py
 
       - name: Guard - no null bytes in raw dumps
@@ -61,7 +70,8 @@ jobs:
           iso = sorted({g["iso"] for g in d})
           print("games", len(d), "| dates", iso[0], "->", iso[-1])
           # Known trap: a partial capture stops in August. Fail rather than publish a half season.
-          if len(d) < 50 or iso[-1] < "2026-09-06":
+          # Season year comes from the data itself, so this keeps working next season.
+          if len(d) < 50 or iso[-1] < iso[-1][:4] + "-09-06":
               sys.exit(f"date range looks truncated (last={iso[-1]}, games={len(d)}) - NOT publishing")
           PY
 
@@ -88,6 +98,7 @@ jobs:
           PY
 
       - name: Commit & push if anything changed
+        if: ${{ !inputs.dry_run }}
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
