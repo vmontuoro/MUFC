@@ -166,15 +166,16 @@ def season_notice(br):
 
 def fmt(a):
     d = datetime.fromisoformat(a["date"].replace("Z", "+00:00")).astimezone(SYD)
+    v = lambda k, blank="TBC": (a.get(k) or blank)   # Dribl sends null for byes / unset fields
     return "\n".join([
         d.strftime("%a %d %b %Y"),          # e.g. Sat 17 Jan 2026
         d.strftime("%H:%M"),                # 24h Sydney
-        a["home_team_name"],
+        v("home_team_name"),
         "-",
-        a["away_team_name"],
-        f'{a["competition_name"]} | {a["league_name"]}',
-        f'{a["ground_name"]} {a["field_name"]}',
-        a.get("full_round", ""),
+        v("away_team_name", "No Team"),
+        f'{v("competition_name")} | {v("league_name")}',
+        f'{v("ground_name")} {v("field_name", "")}'.strip(),
+        v("full_round", ""),
     ])
 
 
