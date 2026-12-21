@@ -11,5 +11,6 @@ import datetime as dt
 SEASON_ID = "3vmZEpDdq5"          # 2027  (2026 was nPmrj2rmow)
 YEAR = 2027
 CUTOFF = dt.date(2027, 1, 1)      # earliest game shown anywhere on the site
+END = dt.date(2027, 9, 20)        # last game captured; the daily refresh stops after this day
 CLUB_ID = "RwNlbeedjr"            # Manningham United Blues FC
 TENANT = "w8zdBWPmBX"             # Football Victoria

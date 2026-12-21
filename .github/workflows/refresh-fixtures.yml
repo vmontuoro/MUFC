@@ -36,7 +36,21 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Stop after the season window (build/season.py END)
+        id: window
+        run: |
+          python - <<'PY'
+          import os, sys, datetime as dt
+          from zoneinfo import ZoneInfo
+          sys.path.insert(0, "build"); import season
+          today = dt.datetime.now(ZoneInfo("Australia/Melbourne")).date()
+          live = today <= season.END
+          print(f"today {today}, season window ends {season.END}: {'refreshing' if live else 'season over, skipping'}")
+          open(os.environ["GITHUB_OUTPUT"], "a").write(f"live={'true' if live else 'false'}\n")
+          PY
+
       - name: Install deps
+        if: steps.window.outputs.live == 'true'
         run: |
           pip install --quiet openpyxl playwright
           # Dribl's Cloudflare blocks bare HTTP clients, so capture runs in a real browser.
@@ -44,9 +58,11 @@ jobs:
           if ! command -v google-chrome >/dev/null; then python -m playwright install --with-deps chromium; fi
 
       - name: Capture Dribl fixtures (all four grounds, via headless browser)
+        if: steps.window.outputs.live == 'true'
         run: python build/capture_dribl.py
 
       - name: Guard - no null bytes in raw dumps
+        if: steps.window.outputs.live == 'true'
         run: |
           python - <<'PY'
           import sys
@@ -60,9 +76,11 @@ jobs:
           PY
 
       - name: Regenerate all published files
+        if: steps.window.outputs.live == 'true'
         run: python build/refresh.py
 
       - name: Verify date range is not truncated
+        if: steps.window.outputs.live == 'true'
         run: |
           python - <<'PY'
           import json, sys
@@ -77,6 +95,7 @@ jobs:
           PY
 
       - name: PII scan (must find nothing)
+        if: steps.window.outputs.live == 'true'
         run: |
           if grep -rIlE '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|\b04[0-9]{8}\b' \
                duties_data.js Manningham_fixtures.html Manningham_schedule_clashes.html; then
@@ -84,6 +103,7 @@ jobs:
           fi
 
       - name: Note any manual overrides (kept, not dropped, on automated runs)
+        if: steps.window.outputs.live == 'true'
         run: |
           python - <<'PY'
           import sys; sys.path.insert(0,"build")
@@ -99,7 +119,7 @@ jobs:
           PY
 
       - name: Keep the rebuilt files for inspection (dry runs only)
-        if: ${{ inputs.dry_run }}
+        if: ${{ steps.window.outputs.live == 'true' && inputs.dry_run }}
         uses: actions/upload-artifact@v4
         with:
           name: dry-run-output
@@ -110,7 +130,7 @@ jobs:
             Manningham_*.xlsx
 
       - name: Commit & push if anything changed
-        if: ${{ !inputs.dry_run }}
+        if: ${{ steps.window.outputs.live == 'true' && !inputs.dry_run }}
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
