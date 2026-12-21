@@ -66,12 +66,13 @@ jobs:
         run: |
           python - <<'PY'
           import json, sys
+          sys.path.insert(0, "build"); import season
           d = json.loads(open("duties_data.js",encoding="utf-8").read().split("var DATA=",1)[1].rstrip(";\n"))
           iso = sorted({g["iso"] for g in d})
           print("games", len(d), "| dates", iso[0], "->", iso[-1])
           # Known trap: a partial capture stops in August. Fail rather than publish a half season.
-          # Season year comes from the data itself, so this keeps working next season.
-          if len(d) < 50 or iso[-1] < iso[-1][:4] + "-09-06":
+          # The FV season runs to early September (2027: last round 05 Sep).
+          if len(d) < 50 or iso[-1] < f"{season.YEAR}-08-23":
               sys.exit(f"date range looks truncated (last={iso[-1]}, games={len(d)}) - NOT publishing")
           PY
 
@@ -96,6 +97,17 @@ jobs:
           except Exception as e:
               print("overrides check skipped:", e)
           PY
+
+      - name: Keep the rebuilt files for inspection (dry runs only)
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dry-run-output
+          path: |
+            build/raw_*.txt
+            duties_data.js
+            Manningham_*.html
+            Manningham_*.xlsx
 
       - name: Commit & push if anything changed
         if: ${{ !inputs.dry_run }}

@@ -4,7 +4,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); OUTDIR=os.path.dirname(HERE)
 OUT=os.path.join(OUTDIR,"Manningham_setup_packup_plan.html")
 files={"Pettys Reserve":os.path.join(HERE,"raw_pettys.txt"),"Powerful Owl Park":os.path.join(HERE,"raw_powl.txt"),"Timber Ridge Reserve":os.path.join(HERE,"raw_timber.txt"),"Wilsons Rd Reserve":os.path.join(HERE,"raw_wilsons.txt")}
 MONTHS={m:i for i,m in enumerate(["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],1)}
-CUTOFF=dt.date(2026,7,17)
+from season import CUTOFF
 GORD={"Pettys Reserve":0,"Powerful Owl Park":1,"Timber Ridge Reserve":2,"Wilsons Rd Reserve":3}
 def parse_date(s):
     p=s.split(); return dt.date(int(p[3]),MONTHS[p[2][:3]],int(p[1]))

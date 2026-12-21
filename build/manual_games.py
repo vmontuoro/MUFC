@@ -21,6 +21,8 @@ HALVES = ["Pitch 1A (Bottom Field)", "Pitch 1B (Bottom Field)",
 O45_TEAM = "Manningham United Blues FC Over 45 Men"
 O45_COMP = "Masters Over 45 Friday Night"
 # (round, date exactly as Dribl formats it, opponent, MUFC is the designated home side)
+# Only entries in season.YEAR are used, so last season's list can stay here for reference.
+# 2027: add this season's Friday-night draw when it's known.
 FRIDAY_O45 = [
     ("Round 2",  "Fri 10 Jul 2026", "Eltham Green",  True),
     ("Round 3",  "Fri 17 Jul 2026", "Eltham Red",    True),
@@ -77,7 +79,10 @@ def build(pettys_tuples, parse_date):
                     "Girls Clinic", "Pettys Reserve " + sub, ""))
     # Over 45 Men, Friday nights 19:30 — bottom pitch (1) unless Dribl occupies it, then top (2)
     ks, ke = 19 * 60 + 30, 21 * 60
+    from season import YEAR
     for rnd, date_s, opp, mufc_home in FRIDAY_O45:
+        if parse_date(date_s).year != YEAR:
+            continue
         iso = parse_date(date_s).isoformat()
         p1_busy = any("Pitch 1" in sub and any(s < ke and ks < e for s, e in spans)
                       for (d, sub), spans in occ.items() if d == iso)

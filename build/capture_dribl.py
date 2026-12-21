@@ -12,27 +12,31 @@ called from inside a real browser page on fv.dribl.com, so this script now:
 Needs:  pip install playwright  (uses the runner's installed Google Chrome if present,
 otherwise Playwright's Chromium: python -m playwright install chromium).
 
-Season: pinned to SEASON below (override with env DRIBL_SEASON). The generators are
-written for one season (cut-off dates, manual games), so moving to a new season is a
-deliberate change, not automatic. The script prints a notice when Dribl's *current*
-season differs from the pinned one and already has fixtures published.
-
-Ground IDs are tenant-level and carry across seasons; if a run comes back empty,
-grab fresh ones from the ground filter URLs on fv.dribl.com.
+Season and club come from build/season.py (env DRIBL_SEASON overrides the season).
+Only Manningham United's games are fetched (club filter), then split by ground into
+the four raw files; away games at other grounds are dropped. The script prints a
+notice when Dribl's *current* season differs from the pinned one.
 """
 import json, sys, time, urllib.parse
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import os
 
-SEASON = os.environ.get("DRIBL_SEASON") or "nPmrj2rmow"   # 2026; 2027 = 3vmZEpDdq5
-TENANT = "w8zdBWPmBX"
-GROUNDS = {                      # filename stem -> (ground id, sane minimum count)
-    "pettys":  ("gld49gj0mW", 250),
-    "powl":    ("AnmYl5x1dz", 150),
-    "timber":  ("jJmXYXRWNn", 0),
-    "wilsons": ("gld4npypNW", 0),   # real Wilsons Rd Reserve id; expected 0 fixtures
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import season as _season
+SEASON = os.environ.get("DRIBL_SEASON") or _season.SEASON_ID
+TENANT = _season.TENANT
+CLUB = _season.CLUB_ID
+# Only Manningham United's own games are fetched (club filter), then split by home
+# ground. Games at any other ground (away games) are dropped: the site is about the
+# club's own grounds. filename stem -> Dribl ground_name
+GROUNDS = {
+    "pettys":  "Pettys Reserve",
+    "powl":    "Powerful Owl Park",
+    "timber":  "Timber Ridge Reserve",
+    "wilsons": "Wilsons Rd Reserve",   # club has no access; expected 0 fixtures
 }
+MIN_HOME_GAMES = 100   # sanity floor across all four grounds (2027 draw: ~210)
 SYD = ZoneInfo("Australia/Sydney")
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://fv.dribl.com/fixtures/"
@@ -124,9 +128,9 @@ class Browser:
             self._pw.stop()
 
 
-def fetch_ground(br, gid, season=None):
+def fetch_club(br, season=None):
     base = (f"{API}/fixtures"
-            f"?season={season or SEASON}&tenant={TENANT}&ground={gid}")
+            f"?season={season or SEASON}&tenant={TENANT}&club={CLUB}")
     url, out, guard = base, [], 0
     while url and guard < 200:
         guard += 1
@@ -152,9 +156,9 @@ def season_notice(br):
             return
         sid = cur.get("value", cur.get("id"))
         n = len(br.get(f"{API}/fixtures?season={sid}&tenant={TENANT}"
-                       f"&ground={GROUNDS['pettys'][0]}").get("data", []))
+                       f"&club={CLUB}").get("data", []))
         msg = (f"Dribl's current season is {cur.get('name')} ({sid}) but capture is pinned "
-               f"to {SEASON}. Pettys fixtures published for it so far: {n}.")
+               f"to {SEASON} in build/season.py. Club fixtures on its first page: {n}.")
         print(("::notice::" if n == 0 else "::warning::") + msg)
     except SystemExit as e:
         print(f"   (season check skipped: {e})")
@@ -175,34 +179,39 @@ def fmt(a):
 
 
 def main():
-    summary = []
-    ok = True
-    print(f"Capturing season {SEASON} via headless browser")
+    print(f"Capturing season {SEASON}, club {CLUB}, via headless browser")
     with Browser() as br:
         season_notice(br)
-        captured = {stem: fetch_ground(br, gid) for stem, (gid, _) in GROUNDS.items()}
-    for stem, (gid, floor) in GROUNDS.items():
-        rows = captured[stem]
-        text = "\n\n".join(fmt(f["attributes"]) for f in rows)
+        rows = fetch_club(br)
+    by_ground = {name: [] for name in GROUNDS.values()}
+    elsewhere = 0
+    for f in rows:
+        a = f["attributes"]
+        local_day = datetime.fromisoformat(a["date"].replace("Z", "+00:00")).astimezone(SYD).date()
+        if local_day < _season.CUTOFF:
+            continue                       # e.g. previous-year pre-season friendlies
+        if a.get("ground_name") in by_ground:
+            by_ground[a["ground_name"]].append(a)
+        else:
+            elsewhere += 1
+    home = sum(len(v) for v in by_ground.values())
+    print(f"   {len(rows)} club fixtures: {home} at our grounds, {elsewhere} elsewhere (dropped)")
+    # Guard: never overwrite a good capture with a short/empty one.
+    if home < MIN_HOME_GAMES:
+        raise SystemExit(f"Capture failed: only {home} fixtures at our grounds "
+                         f"(< {MIN_HOME_GAMES}). Existing raw_*.txt left untouched.")
+    summary = []
+    for stem, name in GROUNDS.items():
+        games = sorted(by_ground[name], key=lambda a: a["date"])
         path = os.path.join(HERE, f"raw_{stem}.txt")
-        # Guard: never overwrite a good capture with a short/empty one.
-        if len(rows) < floor:
-            print(f"!! {stem}: {len(rows)} fixtures < expected minimum {floor} "
-                  f"-- NOT writing (possible partial capture / API change)")
-            ok = False
-            continue
         with open(path, "w", encoding="utf-8", newline="") as fh:
-            fh.write(text)
-        dates = sorted(f["attributes"]["date"] for f in rows) if rows else []
-        span = (f'{datetime.fromisoformat(dates[0].replace("Z","+00:00")).astimezone(SYD):%d %b}'
-                f' -> {datetime.fromisoformat(dates[-1].replace("Z","+00:00")).astimezone(SYD):%d %b}'
-                ) if dates else "(empty)"
-        summary.append((stem, len(rows), span))
-        print(f"   {stem}: {len(rows)} fixtures  [{span}]  -> {os.path.basename(path)}")
-    if not ok:
-        raise SystemExit("Capture failed a sanity floor -- see messages above. "
-                         "Existing raw_*.txt left untouched.")
-    print("\nCapture OK:", ", ".join(f"{s}={n}" for s, n, _ in summary))
+            fh.write("\n\n".join(fmt(a) for a in games))
+        span = (f'{datetime.fromisoformat(games[0]["date"].replace("Z","+00:00")).astimezone(SYD):%d %b %Y}'
+                f' -> {datetime.fromisoformat(games[-1]["date"].replace("Z","+00:00")).astimezone(SYD):%d %b %Y}'
+                ) if games else "(empty)"
+        summary.append((stem, len(games)))
+        print(f"   {stem}: {len(games)} fixtures  [{span}]  -> {os.path.basename(path)}")
+    print("\nCapture OK:", ", ".join(f"{s}={n}" for s, n in summary))
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); OUTDIR=os.path.dirname(HERE)
 OUT=os.path.join(OUTDIR,"Manningham_schedule_clashes.html")
 files={"Pettys Reserve":os.path.join(HERE,"raw_pettys.txt"),"Powerful Owl Park":os.path.join(HERE,"raw_powl.txt"),"Timber Ridge Reserve":os.path.join(HERE,"raw_timber.txt"),"Wilsons Rd Reserve":os.path.join(HERE,"raw_wilsons.txt")}
 MONTHS={m:i for i,m in enumerate(["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],1)}
-CUTOFF=dt.date(2026,7,17)          # earliest game shown anywhere on the page
+from season import CUTOFF, YEAR   # CUTOFF = earliest game shown anywhere on the page
 # Only PROPOSE moves for games from the upcoming Friday onward — anything sooner is already
 # played or too imminent for FV to action. Rolls forward automatically on each regenerate.
 _today=dt.date.today()
@@ -248,7 +248,7 @@ tr.moved-new td{background:#eaf5ea!important;font-weight:600}
 .copybtn.fv:hover{background:#7d5700}
 </style></head><body>
 <header><img class="hlogo" src="logos/manningham-united-blues-fc.png" alt="Manningham United Blues FC"><div class="hmeta"><h1>Manningham United Blues &ndash; Schedule &amp; Pitch-Rule Clash Check</h1>
-<p>Pettys Reserve &middot; Powerful Owl Park &middot; Timber Ridge Reserve &nbsp;|&nbsp; 17 Jul &rarr; mid-Sep 2026 &middot; Source: fv.dribl.com</p><div style="margin-top:9px;font-size:12px"><a href="Manningham_setup_packup_plan.html" style="color:rgba(255,255,255,.55);text-decoration:underline;margin-right:14px">Setup &amp; pack-up</a><a href="Manningham_fixtures.html" style="color:rgba(255,255,255,.55);text-decoration:underline">Fixtures</a></div></div></header>
+<p>Pettys Reserve &middot; Powerful Owl Park &middot; Timber Ridge Reserve &nbsp;|&nbsp; __SPAN__ &middot; Source: fv.dribl.com</p><div style="margin-top:9px;font-size:12px"><a href="Manningham_setup_packup_plan.html" style="color:rgba(255,255,255,.55);text-decoration:underline;margin-right:14px">Setup &amp; pack-up</a><a href="Manningham_fixtures.html" style="color:rgba(255,255,255,.55);text-decoration:underline">Fixtures</a></div></div></header>
 <div class="wrap">
 <div class="cards" id="cards"></div>
 <div id="stale"></div>
@@ -451,5 +451,5 @@ function render(){
 }
 renderChanges();   // also performs the initial render() of the table
 </script></body></html>'''
-open(OUT,"w",encoding="utf-8").write(TEMPLATE.replace("__DATA__",DATA).replace("__ISS__",ISS).replace("__U13__",U13J).replace("__STALE__",STALE).replace("__PFROM__",PROPOSE_FROM.strftime("%a %d %b %Y")))
+open(OUT,"w",encoding="utf-8").write(TEMPLATE.replace("__DATA__",DATA).replace("__ISS__",ISS).replace("__U13__",U13J).replace("__STALE__",STALE).replace("__PFROM__",PROPOSE_FROM.strftime("%a %d %b %Y")).replace("__SPAN__",f"{CUTOFF:%d %b} &rarr; mid-Sep {YEAR}"))
 print("clashes:",len(games),"games,",len(issues),"issues ->",OUT)
