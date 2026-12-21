@@ -189,8 +189,8 @@ def main():
     for f in rows:
         a = f["attributes"]
         local_day = datetime.fromisoformat(a["date"].replace("Z", "+00:00")).astimezone(SYD).date()
-        if local_day < _season.CUTOFF:
-            continue                       # e.g. previous-year pre-season friendlies
+        if local_day < _season.CUTOFF or local_day > _season.END:
+            continue                       # outside the season window in build/season.py
         if a.get("ground_name") in by_ground:
             by_ground[a["ground_name"]].append(a)
         else:
