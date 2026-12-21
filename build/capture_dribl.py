@@ -42,7 +42,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 
 # Runs inside the page: same-origin-looking fetch that carries the Cloudflare cookies.
 _JS_FETCH = """async (url) => {
-  const r = await fetch(url, {headers: {Accept: "application/json"}, credentials: "include"});
+  const r = await fetch(url, {headers: {Accept: "application/json"}, credentials: "omit"});
   return {status: r.status, text: await r.text()};
 }"""
 
@@ -64,7 +64,13 @@ class Browser:
                                         timezone_id="Australia/Melbourne",
                                         viewport={"width": 1366, "height": 900})
         self.page = self._ctx.new_page()
+        self.api_seen = []     # (status, url) of the site's own API calls, for diagnostics
+        self.page.on("response", lambda r: self.api_seen.append((r.status, r.url))
+                     if "mc-api.dribl.com" in r.url else None)
         self._open_site()
+        for st, u in self.api_seen[:6]:
+            print(f"   site's own API call: HTTP {st}  {u[:110]}")
+        self._nav = None       # second tab for top-level API navigation (fallback)
         return self
 
     def _open_site(self):
@@ -83,18 +89,33 @@ class Browser:
         raise SystemExit("FATAL: Cloudflare blocked the browser on fv.dribl.com "
                          f"(last title {title!r}). Capture from a home connection instead.")
 
-    def get(self, url, tries=4):
-        last = None
+    def _via_fetch(self, url):
+        r = self.page.evaluate(_JS_FETCH, url)
+        if r["status"] != 200:
+            raise RuntimeError(f"fetch HTTP {r['status']}: {r['text'][:200]!r}")
+        return json.loads(r["text"])
+
+    def _via_nav(self, url):
+        # Open the API URL as a page of its own, as a person pasting the link would.
+        if self._nav is None:
+            self._nav = self._ctx.new_page()
+            self._nav.set_extra_http_headers({"Referer": SITE})
+        resp = self._nav.goto(url, wait_until="domcontentloaded", timeout=60000)
+        body = resp.text() if resp else ""
+        if not resp or resp.status != 200:
+            raise RuntimeError(f"nav HTTP {resp.status if resp else None}: {body[:200]!r}")
+        return json.loads(body)
+
+    def get(self, url, tries=3):
+        last = []
         for n in range(tries):
-            try:
-                r = self.page.evaluate(_JS_FETCH, url)
-                if r["status"] == 200:
-                    return json.loads(r["text"])
-                last = f"HTTP {r['status']}: {r['text'][:200]!r}"
-            except Exception as e:
-                last = repr(e)
-            time.sleep(2 * (n + 1))
-        raise SystemExit(f"FATAL: could not fetch {url}\n  last error: {last}")
+            for how in (self._via_fetch, self._via_nav):
+                try:
+                    return how(url)
+                except Exception as e:
+                    last.append(f"{how.__name__}: {str(e)[:300]}")
+            time.sleep(3 * (n + 1))
+        raise SystemExit(f"FATAL: could not fetch {url}\n  errors: " + "\n          ".join(last[-2:]))
 
     def __exit__(self, *exc):
         try:
