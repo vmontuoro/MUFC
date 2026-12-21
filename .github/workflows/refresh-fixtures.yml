@@ -3,12 +3,13 @@ name: Refresh MUFC fixtures
 # Rebuilds the published site from fresh Dribl data and pushes to `main`
 # (which triggers the existing GitHub Pages build).
 #
-# 22:11 UTC daily = ~08:11 AEST (winter) / ~09:11 AEDT (summer). GitHub cron is
-# always UTC, so the local time shifts by an hour across daylight saving — fine
-# for a morning refresh. Run it by hand any time from the Actions tab (Run workflow).
+# Weekly, Wednesday morning Melbourne time: 22:11 UTC on Tuesday = 09:11 AEDT (summer) /
+# 08:11 AEST (winter) on Wednesday. GitHub cron is always UTC. Each run takes ~25 s and
+# the repo is public, so Actions minutes are free. After build/season.py END (20 Sep 2027)
+# runs skip themselves. Run it by hand any time from the Actions tab (Run workflow).
 on:
   schedule:
-    - cron: "11 22 * * *"
+    - cron: "11 22 * * 2"
   workflow_dispatch:
     inputs:
       dry_run:
